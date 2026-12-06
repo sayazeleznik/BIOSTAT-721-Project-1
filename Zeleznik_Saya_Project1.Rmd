@@ -1,0 +1,346 @@
+---
+title: "Saya Zeleznik Project 1 - BIOSTAT 721"
+author: "Saya Zeleznik"
+date: "2026-10-12"
+output:
+  word_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+## In this code, I use '##' for personal comments, and '#' to denote commented
+## out code. 
+
+## Setup 
+knitr::opts_chunk$set(echo = FALSE)
+
+## Loading Packages
+library(tidyverse) 
+## built under R version 4.5.3
+packageVersion("tidyverse") 
+## tidyverse version 2.0.0
+
+library(dplyr)
+packageVersion("dplyr") 
+## dplyr version 1.2.1
+
+library(gtsummary)
+packageVersion("gtsummary")
+## gtsummary version 2.6.1
+
+library(flextable)
+packageVersion("flextable")
+## flextable version 0.10.3
+
+## R Version
+# R.version.string
+## Running R version 4.5.1 (2025-06-13 ucrt)
+
+## Additional Information 
+# sessionInfo()
+```
+## Documentation
+In this project, I am running `r R.version.string` with tidyverse package version `r packageVersion("tidyverse")`, dplyr package version `r packageVersion("dplyr")`, gtsummary package version `r packageVersion("gtsummary")`, and flextable package version `r packageVersion("flextable")`.
+\
+\
+```{r, echo = FALSE}
+## Importing data (no hard-coded path)
+encounter_data <- read.csv("EncounterData-2.csv")
+patient_data <- read.csv("PatientData-2.csv")
+```
+
+```{r, echo = FALSE}
+## Inspecting Data
+
+# str(encounter_data)
+
+## data frame
+## 550 rows, each represent a patient ID
+## 7 columns for MRN, contact date, encounter type, temperature, distress score,
+## white blood cell count, and BMI
+
+## checking how many unique patient IDs are in encounter_data
+# length(unique(encounter_data$MRN))
+## there are 50 unique patient ID's for 50 patients
+
+# str(patient_data)
+## 50 rows, one for each patient ID (same as the check above!)
+## 8 columns for MRN, date of birth, race, financial class, ethnicity, 
+## hypertension, CHF, and diabetes 
+```
+
+```{r}
+## Merging the Patient Level Data into the Encounter Level Data
+
+## We will have the same number of rows as encounter_data (550),
+## but will have all of the columns from both encounter_data and patient_data
+## for a total of 7 + 8 - 1 (MRN) = 14 columns
+
+base_analytic_data <- encounter_data |>
+  left_join(patient_data, by = "MRN")
+```
+
+```{r}
+## Inspecting the Merged Data
+# str(base_analytic_data)
+## data frame
+## 550 rows (same as encounter_data, as we expected)
+## 14 columns representing MRN, contact date, encounter type, temperature
+## distress score, white blood cell count, BMI, date of birth, race, 
+## financial class, ethnicity, hypertension, CHF, and diabetes
+```
+
+## Describing the Merged Data
+
+### Granularity & Dimensions
+Each row of the new merged data set represents on patient encounter, whether that be an office visit (chemo appointment), ED visit, or hospitalization. For each encounter (row), the data set then lists `r ncol(base_analytic_data)` variables including the Medical Record Number (MRN), the date of the patient encounter (contact_date), the encounter type (enc_type), the patient's temperature (temp), distress score (distress_score), white blood cell count (WBC), Body Mass Index (BMI), date of birth (DOB), race (race), financial class (financialclass), ethnicity (ethnicity), hypertension status (hypertension), congestive heart failure status (CHF), and diabetes status (diabetes). There is therefore a total of `r nrow(base_analytic_data)` rows representing `r nrow(base_analytic_data)` encounters for `r length(unique(encounter_data$MRN))` patients, with `r ncol(base_analytic_data)` recorded variables for each encounter.
+
+### General Description of Variables  
+  
+**MRN** - Medical Record Number - this is the unique number assigned to a patient by a hospital or healthcare network to track their medical history, test results, and diagnoses inside that system; there are `r length(unique(base_analytic_data$MRN))` unique MRNs for `r length(unique(base_analytic_data$MRN))` patients in this system.  
+
+```{r}
+# length(unique(base_analytic_data$MRN))
+```
+**Contact Date** - the date that the patient experienced their encounter (an office visit (chemo appointment), ED visit, or hospitalization); in this data set, we see a plausible range of visit dates from `r range(base_analytic_data$contact_date)[2]` to `r range(base_analytic_data$contact_date)[1]`. 
+```{r}
+# range(base_analytic_data$contact_date)
+```
+**Encounter Type** - What type of contact a patient had with their medical team; for this data set, the two types of encounters were `r unique(base_analytic_data$enc_type)[1]` and `r unique(base_analytic_data$enc_type)[2]`.
+
+```{r}
+# unique(base_analytic_data$enc_type)
+```
+**Temperature** - The patient's temperature recorded at the time of their encounter; in this data set, the patient temperatures range from `r range(base_analytic_data$temp)[1]` to `r range(base_analytic_data$temp)[2]` degrees F.  
+```{r}
+# range(base_analytic_data$temp)
+```
+**Distress Score** - a numerical measurement used to evaluate physical or psychological suffering, strain, or symptom burden that a patient is experiencing; in this data set, the distress score values range from `r range(base_analytic_data$distress_score, na.rm = TRUE)[1]` to `r range(base_analytic_data$distress_score, na.rm = TRUE)[2]`, omitting NA values. 
+```{r}
+# range(base_analytic_data$distress_score, na.rm = TRUE)
+```
+**White Blood Cell Count** - a blood test that measures the total number of leukocytes (immune system cells) in a sample of blood; in this data set, the white blood cell counts range from `r range(base_analytic_data$WBC)[1]` to `r range(base_analytic_data$WBC)[2]`.
+```{r}
+# range(base_analytic_data$WBC)
+```
+**Body Mass Index** - A screening tool used to estimate whether an adult is at a healthy weight relative to their height. In this data set, it appears that missing, unknown, or invalid data were coded as both NA and extremely negative values (`r range(base_analytic_data$BMI, na.rm = TRUE)[1]`); the max BMI is `r range(base_analytic_data$BMI, na.rm = TRUE)[2]`.
+```{r}
+# range(base_analytic_data$BMI, na.rm = TRUE)
+```
+**Date of Birth** - The birth date of the patient. In this data set, we see `r length(unique(base_analytic_data$DOB))` unique birth dates for 50 unique patients, as well as a plausible range of birth dates from `r range(base_analytic_data$DOB)[1]` to `r range(base_analytic_data$DOB)[2]`.
+```{r}
+# length(unique(base_analytic_data$DOB))
+# range(base_analytic_data$DOB)
+```
+**Race** - A social construct that categorizes people based on perceived physical characteristics such as skin color, hair texture, and facial features; in this data set, patients were categorized as being `r unique(base_analytic_data$race)[1]`, `r unique(base_analytic_data$race)[2]`, or `r unique(base_analytic_data$race)[3]`.
+```{r}
+# unique(base_analytic_data$race)
+```
+**Financial Class** - A category used to group patients and insurance plans by their primary payment source; in this data set, patients were grouped as either belonging to a `r unique(base_analytic_data$financialclass)[1]` Financial Class or `r unique(base_analytic_data$financialclass)[2]`. 
+```{r}
+# unique(base_analytic_data$financialclass)
+```
+**Ethnicity** - A cultural identity based on shared heritage, history, traditions, language, ancestry, and customs; in this data set, patients were categorized as either `r unique(base_analytic_data$ethnicity)[1]` or `r unique(base_analytic_data$ethnicity)[2]`. 
+```{r}
+# unique(base_analytic_data$ethnicity)
+```
+**Hypertension** - High blood pressure; in this data set, patients were either "`r unique(base_analytic_data$hypertension)[1]`" (yes) for hypertension or "`r unique(base_analytic_data$hypertension)[2]`" (no). 
+```{r}
+# unique(base_analytic_data$hypertension)
+```
+**Congestive Heart Failure** - A chronic, progressive condition in which the heart muscle is weakened or stiff and cannot pump enough blood to meet the body's needs; in this data set, patients were either "`r unique(base_analytic_data$CHF)[2]`" (yes) for congestive heart failure or "`r unique(base_analytic_data$CHF)[1]`" (no).
+```{r}
+# unique(base_analytic_data$CHF)
+```
+**Diabetes** - A chronic metabolic condition that occurs when blood sugar (glucose) is too high because the body cannot produce enough and/or properly use insulin; in this data set, patients were either "`r unique(base_analytic_data$diabetes)[2]`" (yes) for diabetes or "`r unique(base_analytic_data$diabetes)[1]`" (no).
+```{r}
+# unique(base_analytic_data$diabetes)
+```
+\
+  
+## Cleaning Issues
+From the above variable analysis, I see that in the Distress Score (distress_score) column, there are `r sum(is.na(base_analytic_data$distress_score))` values coded as NA.
+```{r}
+# sum(is.na(base_analytic_data$distress_score))
+## 53 NA values present
+```
+Additionally, the are `r sum(is.na(base_analytic_data$BMI))` missing values (NA) in the BMI column as well as extremely negative values (`r range(base_analytic_data$BMI, na.rm = TRUE)[1]`) that are not biologically plausible, most likely representing missing, unknown, or invalid data. 
+```{r}
+# sum(is.na(base_analytic_data$BMI))
+## 86 NA values present
+# range(base_analytic_data$BMI, na.rm = TRUE)
+## extremely negative value of -989.00
+```
+
+```{r}
+## We can verify that these are the only two columns that contain NA values: 
+# sapply(base_analytic_data, anyNA)
+## From this, we see that the only two columns that report TRUE are 
+## distress_score and BMI
+```
+  
+## White Blood Cell Count Limit of Detection
+White blood cell count (WBC) is measured as counts of cells x $10^3$ per /$\mu$L. This patient population
+may include women with very low counts. Any count <1 in our data is under the limit of detection, and will be converted to 1 for our purposes.
+```{r, echo = FALSE}
+## First, we need to identify where there are values <1 in our WBC column
+# base_analytic_data$WBC < 1
+## This code returns a TRUE/FALSE vector showing where in the WBC column there
+## are values less than 1
+
+## We can then apply this boolean vector to the original WBC column of
+## base_analytic_data using indexing
+# base_analytic_data$WBC[base_analytic_data$WBC < 1]
+## This returns all of the values that are <1 in the WBC column
+
+## Finally, we can assign each of them the new value of 1
+base_analytic_data$WBC[base_analytic_data$WBC < 1] <-  1
+```
+\
+  
+## Re-categorizing White Blood Cell Count (WBC)
+New levels:  
+  
+**Low** - <3.2  
+**Normal** - 3.2-9.8  
+**High** - >9.8  
+**Not Taken**  
+\
+
+```{r}
+## We can use nested ifelse() functions to assign these levels based on 
+## the WBC value and save them to a new column called "WBC_level"
+
+base_analytic_data$WBC_level <- ifelse(
+  is.na(base_analytic_data$WBC), "Not Taken", 
+  ifelse(base_analytic_data$WBC < 3.2, "Low", ifelse(
+    base_analytic_data$WBC <= 9.8, "Normal", "High"
+  )
+ )
+)
+```
+  
+```{r}
+## We can now verify that our code as correctly categorized the 
+## White Blood Cell Count levels:
+
+## Checking that all WBC values less than 3.2 are "Low"
+# unique(base_analytic_data[base_analytic_data$WBC < 3.2, "WBC_level"])
+## All are "Low"!
+
+## Checking that all WBC values between 3.2 and 9.8 (inclusive) are "Normal"
+# unique(base_analytic_data[base_analytic_data$WBC >= 3.2 & 
+#                             base_analytic_data$WBC <= 9.8,
+#                           "WBC_level"])
+## All are "Normal!"
+
+## Checking that all WBC values greater than 9.8 are "High"
+# unique(base_analytic_data[base_analytic_data$WBC > 9.8, "WBC_level"])
+## All are "High"!
+
+## Checking that there are no NAs present for "Not Taken"
+# sum(is.na(base_analytic_data$WBC))
+## No NAs
+# unique(base_analytic_data$WBC_level)
+## No "Not Taken" values! 
+```
+## Creating a Table of WBC Levels 
+\
+  
+```{r}
+## First, we need to create an ordered factor variable for WBC_level
+base_analytic_data$WBC_level <- factor(
+  base_analytic_data$WBC_level,
+  levels = c("Low", "Normal", "High", "Not Taken")
+)
+
+## Then we can create a table of WBC Levels by count & percent using gtsummary:
+wbc_table <- base_analytic_data |> 
+  tbl_summary(
+    ## Create a table using the WBC_level column
+    include = WBC_level,
+    ## Label the levels as "WBC Level"
+    label = WBC_level ~ "WBC Level"
+  ) |> 
+  ## Add an overall caption "White Blood Cell Levels" 
+  modify_caption("White Blood Cell Levels")
+
+## Converting this table to a flextable
+base_analytic_data_flex <- wbc_table |> 
+  as_flex_table() |> 
+  set_caption(caption = "White Blood Cell Levels")
+
+## Printing the flextable
+base_analytic_data_flex
+```
+  
+\newpage   
+## Creating a Table 1 
+We will now create a Table 1 including the counts & percentages of race, ethnicity, financial class, hypertension, congestive heart failure, and diabetes at the patient level using the gtsummary and flextable packages.  
+\
+\
+```{r}
+## First, we need to create factor variables for Hypertension, 
+## Congestive Heart Failure, and Diabetes, as well as fix the capitalization 
+## for "non-Hispanic" ethnicity and the order for the race variable:
+
+## Reordering the race variable
+base_analytic_data$race <- factor(
+  base_analytic_data$race,
+  levels = c("Black", "White", "Other"),
+  labels = c("Black", "White", "Other")
+)
+
+## Fixing capitalization for "non-Hispanic"
+base_analytic_data$ethnicity <- factor(
+  base_analytic_data$ethnicity, 
+  levels = c("non-Hispanic", "Hispanic"), 
+  labels = c("Non-Hispanic", "Hispanic")
+)
+
+## Reassigning "Y" = Yes and "N" = No
+base_analytic_data$hypertension <- factor(
+  base_analytic_data$hypertension, 
+  levels = c("Y", "N"), 
+  labels = c("Yes", "No")
+)
+
+## Reassigning "Y" = Yes and "N" = No
+base_analytic_data$CHF <- factor(
+  base_analytic_data$CHF, 
+  levels = c("Y", "N"),
+  labels = c("Yes", "No")
+)
+
+## Reassigning "Y" = Yes and "N" = No
+base_analytic_data$diabetes <- factor(
+  base_analytic_data$diabetes,
+  levels = c("Y", "N"),
+  labels = c("Yes", "No")
+)
+```
+
+```{r}
+## Creating a table for our desired variables using gtsummary:
+table_one <- base_analytic_data |> 
+  tbl_summary(
+    include = c("race", "ethnicity", "financialclass", "hypertension", "CHF",
+                "diabetes"), 
+    label = c(race ~ "Race", 
+              ethnicity ~ "Ethnicity", 
+              financialclass ~ "Financial Class",
+              hypertension ~ "Hypertension", 
+              CHF ~ "Congestive Heart Failure", 
+              diabetes ~ "Diabetes"), 
+    type = all_categorical() ~ "categorical"
+  ) |> 
+  modify_caption("Table 1. Patient Characteristics")
+
+## Converting that table to a flextable
+table_one_flex <- table_one |> 
+  as_flex_table() |> 
+  set_caption(caption = "Table 1. Patient Characteristics")
+
+## Printing the flextable
+table_one_flex
+```
